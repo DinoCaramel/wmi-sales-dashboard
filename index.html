@@ -229,7 +229,7 @@ footer{max-width:1200px;margin:0 auto;padding:0 18px 30px;color:var(--muted);fon
 
 <script>
 // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
-const API_URL = 'https://script.google.com/macros/s/AKfycbzN1VMvkOUK0KgFy9qKF1AGUSXvxohQkiSkOtd0u_wLLkZYeB9IGBb8Zka-P6Y6qI6nDg/exec';
+const API_URL = 'MASUKKAN_WEB_APP_URL_KAMU';
 const SESSION_KEY = 'wmi_sales_live_session_v1';
 
 let currentUser = null;
@@ -639,8 +639,7 @@ document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
   if (btn.dataset.tab === 'analysis') { renderComparisons(); renderTrendAndForecast(); }
 });
 
-function csvCell(v) { const s = String(v ?? ''); return /[",
-]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function csvCell(v) { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 const headers = ['date', 'brand', 'store', 'target', 'sales', 'traffic', 'transactions', 'units', 'stockout_skus', 'complaints', 'readiness', 'notes'];
 function download(name, content, type = 'text/csv;charset=utf-8') { const blob = new Blob(['﻿', content], { type }), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); }
 function exportRecords(rs, name) { download(name, [headers.join(','), ...rs.map(r => headers.map(h => csvCell(r[h])).join(','))].join('
@@ -650,8 +649,7 @@ $('exportCsv').onclick = () => exportRecords(filteredRecords(), 'WMI_Daily_Sales
 $('exportAll').onclick = () => exportRecords(db.records, 'WMI_Daily_Sales_All_Records.csv');
 $('backupJson').onclick = () => download('WMI_Daily_Sales_Backup.json', JSON.stringify(db, null, 2), 'application/json');
 
-function parseCSV(text) { const rows = []; let row = [], field = '', quoted = false; for (let i = 0; i < text.length; i++) { const c = text[i], n = text[i + 1]; if (quoted) { if (c === '"' && n === '"') { field += '"'; i++; } else if (c === '"') quoted = false; else field += c; } else if (c === '"') quoted = true; else if (c === ',') { row.push(field); field = ''; } else if (c === '
-') { row.push(field); rows.push(row); row = []; field = ''; } else if (c !== '
+function parseCSV(text) { const rows = []; let row = [], field = '', quoted = false; for (let i = 0; i < text.length; i++) { const c = text[i], n = text[i + 1]; if (quoted) { if (c === '"' && n === '"') { field += '"'; i++; } else if (c === '"') quoted = false; else field += c; } else if (c === '"') quoted = true; else if (c === ',') { row.push(field); field = ''; } else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; } else if (c !== '
 ') field += c; } if (field.length || row.length) { row.push(field); rows.push(row); } return rows; }
 
 $('importCsv').onclick = async () => {
