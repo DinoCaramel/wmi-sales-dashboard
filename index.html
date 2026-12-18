@@ -906,19 +906,15 @@
         const isStoreAdmin = currentUser.role === "store_admin";
         $("filterBrand").disabled = isStoreAdmin;
         $("filterStore").disabled = isStoreAdmin;
-        $("entryBrand").disabled = isStoreAdmin;
-        $("entryStore").disabled = isStoreAdmin;
         $("editBrand").disabled = isStoreAdmin;
         $("editStore").disabled = isStoreAdmin;
 
         if (isStoreAdmin) {
           if (currentUser.brand) {
             $("filterBrand").value = currentUser.brand;
-            $("entryBrand").value = currentUser.brand;
           }
           if (currentUser.store) {
             $("filterStore").value = currentUser.store;
-            $("entryStore").value = currentUser.store;
           }
         }
       }
@@ -984,12 +980,7 @@
       }
 
       function renderMasters() {
-        populateSelect($("entryBrand"), db.brands);
         populateSelect($("newStoreBrand"), db.brands);
-        const selectedBrand = $("entryBrand").value || db.brands[0] || "";
-        if (selectedBrand) $("entryBrand").value = selectedBrand;
-        const storesForBrand = db.stores.filter((s) => s.brand === $("entryBrand").value || !$("entryBrand").value).map((s) => s.name);
-        populateSelect($("entryStore"), storesForBrand);
         populateSelect($("filterBrand"), db.brands, "All brands");
         populateSelect($("filterStore"), [...new Set(db.stores.map((s) => s.name))].sort(), "All stores");
 
@@ -1324,7 +1315,7 @@
         renderTrendAndForecast();
       }
 
-      $("entryBrand").addEventListener("change", () => {
+      $("entryBrand")?.addEventListener("change", () => {
         const list = db.stores.filter((s) => s.brand === $("entryBrand").value).map((s) => s.name);
         populateSelect($("entryStore"), list);
         enforceStoreLocks();
@@ -1361,38 +1352,40 @@
         }
       };
 
-      $("saveRecord").onclick = async () => {
-        if (!currentUser) return message("entryMessage", "Silakan login terlebih dahulu.", "error");
-        const date = $("entryDate").value;
-        const brand = currentUser.role === "store_admin" ? currentUser.brand : $("entryBrand").value;
-        const store = currentUser.role === "store_admin" ? currentUser.store : $("entryStore").value;
-        const target = num("entryTarget"),
-          sales = num("entrySales"),
-          traffic = num("entryTraffic"),
-          transactions = num("entryTrx"),
-          units = num("entryUnits"),
-          readiness = num("entryReadiness");
-        if (!date || !brand || !store || $("entryTarget").value === "" || $("entrySales").value === "") return message("entryMessage", "Tanggal, brand, store, target, dan actual sales wajib diisi.", "error");
-        const vals = [target, sales, traffic, transactions, units, num("entryStockout"), num("entryComplaints"), readiness];
-        if (vals.some((v) => !Number.isFinite(v) || v < 0) || target <= 0 || readiness > 100) return message("entryMessage", "Periksa kembali angka. Target harus > 0, readiness maksimal 100%.", "error");
-        if (traffic > 0 && transactions > traffic) return message("entryMessage", "Transactions tidak boleh melebihi traffic.", "error");
+      if ($("saveRecord"))
+        $("saveRecord").onclick = async () => {
+          if (!currentUser) return message("entryMessage", "Silakan login terlebih dahulu.", "error");
+          const date = $("entryDate").value;
+          const brand = currentUser.role === "store_admin" ? currentUser.brand : $("entryBrand").value;
+          const store = currentUser.role === "store_admin" ? currentUser.store : $("entryStore").value;
+          const target = num("entryTarget"),
+            sales = num("entrySales"),
+            traffic = num("entryTraffic"),
+            transactions = num("entryTrx"),
+            units = num("entryUnits"),
+            readiness = num("entryReadiness");
+          if (!date || !brand || !store || $("entryTarget").value === "" || $("entrySales").value === "") return message("entryMessage", "Tanggal, brand, store, target, dan actual sales wajib diisi.", "error");
+          const vals = [target, sales, traffic, transactions, units, num("entryStockout"), num("entryComplaints"), readiness];
+          if (vals.some((v) => !Number.isFinite(v) || v < 0) || target <= 0 || readiness > 100) return message("entryMessage", "Periksa kembali angka. Target harus > 0, readiness maksimal 100%.", "error");
+          if (traffic > 0 && transactions > traffic) return message("entryMessage", "Transactions tidak boleh melebihi traffic.", "error");
 
-        const record = { id: "", date, brand, store, target, sales, traffic, transactions, units, stockout_skus: num("entryStockout"), complaints: num("entryComplaints"), readiness, notes: $("entryNotes").value.trim() };
-        try {
-          message("entryMessage", "Menyimpan daily sales ke Google Sheets...", "success");
-          const res = await apiPost({ action: "upsert_record", record });
-          db = res.data;
-          renderAll();
-          message("entryMessage", "Daily sales record berhasil disimpan ke Google Sheets & tersinkron ke semua user.");
-          $("entrySales").value = "";
-          $("entryNotes").value = "";
-        } catch (err) {
-          message("entryMessage", err.message, "error");
-        }
-      };
+          const record = { id: "", date, brand, store, target, sales, traffic, transactions, units, stockout_skus: num("entryStockout"), complaints: num("entryComplaints"), readiness, notes: $("entryNotes").value.trim() };
+          try {
+            message("entryMessage", "Menyimpan daily sales ke Google Sheets...", "success");
+            const res = await apiPost({ action: "upsert_record", record });
+            db = res.data;
+            renderAll();
+            message("entryMessage", "Daily sales record berhasil disimpan ke Google Sheets & tersinkron ke semua user.");
+            $("entrySales").value = "";
+            $("entryNotes").value = "";
+          } catch (err) {
+            message("entryMessage", err.message, "error");
+          }
+        };
 
-      $("clearEntry").onclick = () =>
-        ["entryTarget", "entrySales", "entryTraffic", "entryTrx", "entryUnits", "entryStockout", "entryComplaints", "entryReadiness", "entryNotes"].forEach((id, i) => ($(id).value = i === 7 ? "100" : i >= 2 && i <= 6 ? "0" : ""));
+      if ($("clearEntry"))
+        $("clearEntry").onclick = () =>
+          ["entryTarget", "entrySales", "entryTraffic", "entryTrx", "entryUnits", "entryStockout", "entryComplaints", "entryReadiness", "entryNotes"].forEach((id, i) => ($(id).value = i === 7 ? "100" : i >= 2 && i <= 6 ? "0" : ""));
       ["filterBrand", "filterStore", "fromDate", "toDate"].forEach((id) =>
         $(id).addEventListener("change", () => {
           renderDashboard();
@@ -1543,7 +1536,7 @@
         }
       };
 
-      $("entryDate").value = new Date().toISOString().slice(0, 10);
+      if ($("entryDate")) $("entryDate").value = new Date().toISOString().slice(0, 10);
       (async function init() {
         applyRolePermissions();
         const sess = getSession();
