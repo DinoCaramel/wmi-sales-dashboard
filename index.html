@@ -588,30 +588,74 @@
         </div>
 
         <section id="tab-entry" class="panel">
-          <h2>Daily sales input</h2>
-          <p class="sub">Satu record untuk satu toko pada satu tanggal. Data langsung tersimpan ke Google Sheets dan otomatis terupdate ke semua pengguna.</p>
+          <h2>Daily input lost sales</h2>
+          <p class="sub">Input permintaan pelanggan yang tidak terpenuhi. Brand &amp; store otomatis terkunci sesuai akun toko (tim store: hanya input, tidak dapat edit/hapus).</p>
           <div class="formgrid">
-            <div class="field"><label>DATE *</label><input type="date" id="entryDate" /></div>
+            <div class="field"><label>TANGGAL *</label><input type="date" id="lsDate" /></div>
+            <div class="field"><label>WAKTU (JAM) *</label><input type="time" id="lsTime" /></div>
             <div class="field">
               <label>BRAND *</label
-              ><select id="entryBrand"></select>
+              ><select id="lsBrand"></select>
             </div>
             <div class="field">
               <label>STORE *</label
-              ><select id="entryStore"></select>
+              ><select id="lsStore"></select>
             </div>
-            <div class="field"><label>DAILY TARGET (Rp) *</label><input type="number" min="0" id="entryTarget" placeholder="100000000" /></div>
-            <div class="field"><label>ACTUAL SALES (Rp) *</label><input type="number" min="0" id="entrySales" placeholder="85000000" /></div>
-            <div class="field"><label>STORE TRAFFIC</label><input type="number" min="0" id="entryTraffic" value="0" /></div>
-            <div class="field"><label>TRANSACTIONS</label><input type="number" min="0" id="entryTrx" value="0" /></div>
-            <div class="field"><label>UNITS SOLD</label><input type="number" min="0" id="entryUnits" value="0" /></div>
-            <div class="field"><label>STOCK-OUT SKUs</label><input type="number" min="0" id="entryStockout" value="0" /></div>
-            <div class="field"><label>CUSTOMER COMPLAINTS</label><input type="number" min="0" id="entryComplaints" value="0" /></div>
-            <div class="field"><label>STORE READINESS (%)</label><input type="number" min="0" max="100" id="entryReadiness" value="100" /></div>
-            <div class="field"><label>NOTES</label><input type="text" id="entryNotes" placeholder="Optional operational notes" /></div>
+            <div class="field"><label>PRODUK / PERMINTAAN *</label><input type="text" id="lsProduct" placeholder="cth: Baju biru" /></div>
+            <div class="field"><label>KATEGORI</label><input type="text" id="lsCategory" placeholder="cth: Top" /></div>
+            <div class="field"><label>SIZE</label><input type="text" id="lsSize" placeholder="cth: M / S / All Size" /></div>
+            <div class="field"><label>UNIT PRICE (Rp) *</label><input type="number" min="0" id="lsUnitPrice" placeholder="100000" /></div>
+            <div class="field"><label>JUMLAH PERMINTAAN (QTY) *</label><input type="number" min="1" id="lsQty" value="1" /></div>
+            <div class="field"><label>TOTAL LOST SALES (OTOMATIS)</label><input type="text" id="lsTotalPreview" value="Rp 0" disabled /></div>
           </div>
-          <div class="actions"><button id="saveRecord">Save daily record</button><button class="secondary" id="clearEntry">Clear form</button></div>
-          <div id="entryMessage" aria-live="polite"></div>
+          <div class="actions">
+            <button id="saveLostSales">Save lost sales</button>
+            <button class="secondary" id="clearLostSales">Clear form</button>
+          </div>
+          <div id="lsMessage" aria-live="polite"></div>
+
+          <!-- Output: Top Lost Sales Product dipecah per Brand & Store -->
+          <div style="margin-top: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+            <div>
+              <h2 style="margin: 0">Top Lost Sales Product (per Brand &amp; Store)</h2>
+              <p class="sub" style="margin: 4px 0 0">Mengikuti filter Brand, Store, dan Tanggal di bagian atas dashboard.</p>
+            </div>
+            <div class="actions" style="margin-top: 0">
+              <button type="button" class="small secondary" id="sortLsQty">Urutkan by Qty</button>
+              <button type="button" class="small orange" id="sortLsValue">Urutkan by Value (Rp)</button>
+            </div>
+          </div>
+
+          <div class="tablewrap" style="margin-top: 12px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Brand</th>
+                  <th>Store</th>
+                  <th>Produk / Permintaan</th>
+                  <th>Kategori</th>
+                  <th>Size</th>
+                  <th>Total Qty</th>
+                  <th>Total Lost Sales (Rp)</th>
+                </tr>
+              </thead>
+              <tbody id="topLostSalesBody"></tbody>
+            </table>
+          </div>
+          <div id="topLostSalesEmpty" class="empty hidden">Belum ada data lost sales pada filter ini.</div>
+
+          <!-- Import CSV Lost Sales (khusus Super Admin) -->
+          <div id="lsCsvSection" class="panel hidden" style="margin-top: 20px; background: #fafaff">
+            <h3 style="margin: 0 0 8px; font-size: 15px">Import CSV Lost Sales (Super Admin)</h3>
+            <p class="sub" style="margin: 0 0 12px">Header wajib CSV: <b>date, time, brand, store, product, category, size, unit_price, qty</b></p>
+            <div class="actions">
+              <input type="file" id="lsCsvFile" accept=".csv,text/csv" style="max-width: 300px" />
+              <button type="button" id="importLsCsv">Import CSV Lost Sales</button>
+              <button type="button" class="secondary" id="downloadLsTemplate">Download Template CSV</button>
+            </div>
+            <div id="lsImportMsg" aria-live="polite"></div>
+          </div>
         </section>
 
         <section id="tab-master" class="panel hidden">
@@ -1512,6 +1556,180 @@
           }
         }
       })();
+
+      let lsSortMode = "value"; // default: urutkan berdasarkan value/amount
+
+      function calcLsPreview() {
+        const up = Number($("lsUnitPrice").value || 0);
+        const qty = Number($("lsQty").value || 0);
+        $("lsTotalPreview").value = fmt(up * qty);
+      }
+      ["lsUnitPrice", "lsQty"].forEach((id) => $(id)?.addEventListener("input", calcLsPreview));
+
+      function syncLsBrandStore() {
+        if (!$("lsBrand")) return;
+        populateSelect($("lsBrand"), db.brands);
+        const selectedBrand = $("lsBrand").value || db.brands[0] || "";
+        if (selectedBrand) $("lsBrand").value = selectedBrand;
+        const storesForBrand = db.stores.filter((s) => s.brand === $("lsBrand").value || !$("lsBrand").value).map((s) => s.name);
+        populateSelect($("lsStore"), storesForBrand);
+
+        const isStoreAdmin = currentUser && currentUser.role === "store_admin";
+        $("lsBrand").disabled = isStoreAdmin;
+        $("lsStore").disabled = isStoreAdmin;
+        if ($("lsCsvSection")) $("lsCsvSection").classList.toggle("hidden", isStoreAdmin);
+        if (isStoreAdmin) {
+          if (currentUser.brand) $("lsBrand").value = currentUser.brand;
+          if (currentUser.store) $("lsStore").value = currentUser.store;
+        }
+      }
+
+      $("lsBrand")?.addEventListener("change", () => {
+        const list = db.stores.filter((s) => s.brand === $("lsBrand").value).map((s) => s.name);
+        populateSelect($("lsStore"), list);
+      });
+
+      function renderLostSales() {
+        if (!$("topLostSalesBody")) return;
+        const b = $("filterBrand").value,
+          s = $("filterStore").value,
+          from = $("fromDate").value,
+          to = $("toDate").value;
+        const list = (db.lost_sales || []).filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!from || r.date >= from) && (!to || r.date <= to));
+
+        // Agregasi dipecah per Brand + Store + Product + Category + Size
+        const grouped = {};
+        list.forEach((r) => {
+          const key = `${r.brand}|||${r.store}|||${String(r.product).trim()}|||${r.category || "-"}|||${r.size || "-"}`;
+          if (!grouped[key]) {
+            grouped[key] = {
+              brand: r.brand,
+              store: r.store,
+              product: r.product,
+              category: r.category || "-",
+              size: r.size || "-",
+              qty: 0,
+              total_lost_sales: 0,
+            };
+          }
+          grouped[key].qty += Number(r.qty) || 0;
+          grouped[key].total_lost_sales += Number(r.total_lost_sales) || Number(r.qty || 0) * Number(r.unit_price || 0);
+        });
+
+        const sorted = Object.values(grouped).sort((a, b) => (lsSortMode === "qty" ? b.qty - a.qty : b.total_lost_sales - a.total_lost_sales));
+
+        $("topLostSalesBody").innerHTML = sorted
+          .map(
+            (r, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${escapeHtml(r.brand)}</td>
+            <td>${escapeHtml(r.store)}</td>
+            <td><b>${escapeHtml(r.product)}</b></td>
+            <td>${escapeHtml(r.category)}</td>
+            <td>${escapeHtml(r.size)}</td>
+            <td class="num">${int(r.qty)}</td>
+            <td class="num"><b>${fmt(r.total_lost_sales)}</b></td>
+          </tr>
+        `,
+          )
+          .join("");
+        $("topLostSalesEmpty").classList.toggle("hidden", sorted.length > 0);
+      }
+
+      $("sortLsQty")?.addEventListener("click", () => {
+        lsSortMode = "qty";
+        renderLostSales();
+      });
+      $("sortLsValue")?.addEventListener("click", () => {
+        lsSortMode = "value";
+        renderLostSales();
+      });
+
+      $("saveLostSales")?.addEventListener("click", async () => {
+        if (!currentUser) return message("lsMessage", "Silakan login terlebih dahulu.", "error");
+        const item = {
+          date: $("lsDate").value,
+          time: $("lsTime").value,
+          brand: currentUser.role === "store_admin" ? currentUser.brand : $("lsBrand").value,
+          store: currentUser.role === "store_admin" ? currentUser.store : $("lsStore").value,
+          product: $("lsProduct").value.trim(),
+          category: $("lsCategory").value.trim(),
+          size: $("lsSize").value.trim(),
+          unit_price: Number($("lsUnitPrice").value || 0),
+          qty: Number($("lsQty").value || 0),
+        };
+        if (!item.date || !item.product || item.qty <= 0) {
+          return message("lsMessage", "Tanggal, produk/permintaan, dan qty (> 0) wajib diisi.", "error");
+        }
+        try {
+          message("lsMessage", "Menyimpan data lost sales ke Google Sheets...", "success");
+          const res = await apiPost({ action: "add_lost_sales", item });
+          db = res.data;
+          renderAll();
+          $("lsProduct").value = "";
+          $("lsCategory").value = "";
+          $("lsSize").value = "";
+          $("lsUnitPrice").value = "";
+          $("lsQty").value = "1";
+          calcLsPreview();
+          message("lsMessage", "Data lost sales berhasil disimpan.");
+        } catch (err) {
+          message("lsMessage", err.message, "error");
+        }
+      });
+
+      $("clearLostSales")?.addEventListener("click", () => {
+        ["lsProduct", "lsCategory", "lsSize", "lsUnitPrice"].forEach((id) => ($(id).value = ""));
+        $("lsQty").value = "1";
+        calcLsPreview();
+      });
+
+      $("downloadLsTemplate")?.addEventListener("click", () => {
+        const sample = "date,time,brand,store,product,category,size,unit_price,qty\r\n2026-12-18,11:00,Brodo,Brodo Bekasi,Baju biru,Top,M,150000,2";
+        download("Template_Lost_Sales.csv", sample);
+      });
+
+      $("importLsCsv")?.addEventListener("click", async () => {
+        const file = $("lsCsvFile").files[0];
+        if (!file) return message("lsImportMsg", "Pilih file CSV terlebih dahulu.", "error");
+        try {
+          const rows = parseCSV(await file.text());
+          const hs = rows.shift().map((x) => x.trim().toLowerCase());
+          const idx = (h) => hs.indexOf(h);
+          const items = rows
+            .filter((r) => r.length && r.some(Boolean))
+            .map((r) => ({
+              date: (r[idx("date")] || "").trim(),
+              time: (r[idx("time")] || "").trim(),
+              brand: (r[idx("brand")] || "").trim(),
+              store: (r[idx("store")] || "").trim(),
+              product: (r[idx("product")] || "").trim(),
+              category: (r[idx("category")] || "").trim(),
+              size: (r[idx("size")] || "").trim(),
+              unit_price: Number(r[idx("unit_price")] || 0),
+              qty: Number(r[idx("qty")] || 0),
+            }));
+          message("lsImportMsg", `Mengunggah ${items.length} baris lost sales...`, "success");
+          const res = await apiPost({ action: "bulk_add_lost_sales", items });
+          db = res.data;
+          renderAll();
+          message("lsImportMsg", `Selesai: ${res.summary}`);
+        } catch (err) {
+          message("lsImportMsg", "Import gagal: " + err.message, "error");
+        }
+      });
+
+      // Panggil otomatis setiap renderAll() & filter berubah
+      if ($("lsDate")) $("lsDate").value = new Date().toISOString().slice(0, 10);
+      if ($("lsTime")) $("lsTime").value = new Date().toTimeString().slice(0, 5);
+      const origRenderAll = renderAll;
+      renderAll = function () {
+        origRenderAll();
+        syncLsBrandStore();
+        renderLostSales();
+      };
+      ["filterBrand", "filterStore", "fromDate", "toDate"].forEach((id) => $(id).addEventListener("change", renderLostSales));
     </script>
   </body>
 </html>
