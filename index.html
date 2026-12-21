@@ -824,7 +824,7 @@
 
     <script>
       // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
-      const API_URL = "https://script.google.com/macros/s/AKfycbywEKW52g4UeBPjz3QX3Wb0LPyJyJJVYASivLsAvQgXXTvDgzKgYpGcaVFWaKpndN2J8g/exec";
+      const API_URL = "https://script.google.com/macros/s/AKfycbw40eyWPXbpv297cot-lkYKDQ16_edLAKmeaYaebwkhwiPzES1WAvlbeRd40qc8COwv/exec";
       const SESSION_KEY = "wmi_sales_live_session_v1";
 
       let currentUser = null;
@@ -1597,6 +1597,27 @@
         populateSelect($("lsStore"), list);
       });
       function renderLostSales() {
+        function formatWIB(val) {
+          const s = String(val || "").trim();
+          if (!s || s === "-") return "-";
+          if (s.includes("T")) {
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+              return (
+                d
+                  .toLocaleTimeString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                  })
+                  .replace(".", ":") + " WIB"
+              );
+            }
+          }
+          return s.slice(0, 5) + " WIB";
+        }
+
         if (!$("topLostSalesBody")) return;
         const b = $("filterBrand").value,
           s = $("filterStore").value,
@@ -1635,7 +1656,7 @@
           <tr>
             <td>${i + 1}</td>
             <td>${escapeHtml(r.date)}</td>
-            <td>${escapeHtml(r.time)}</td>
+            <td>${escapeHtml(formatWIB(r.time))}</td>
             <td>${escapeHtml(r.brand)}</td>
             <td>${escapeHtml(r.store)}</td>
             <td><b>${escapeHtml(r.product)}</b></td>
@@ -1753,7 +1774,16 @@
 
       // Panggil otomatis setiap renderAll() & filter berubah
       if ($("lsDate")) $("lsDate").value = new Date().toISOString().slice(0, 10);
-      if ($("lsTime")) $("lsTime").value = new Date().toTimeString().slice(0, 5);
+      if ($("lsTime")) {
+        $("lsTime").value = new Date()
+          .toLocaleTimeString("id-ID", {
+            timeZone: "Asia/Jakarta",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          })
+          .replace(".", ":");
+      }
       const origRenderAll = renderAll;
       renderAll = function () {
         origRenderAll();
