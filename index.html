@@ -631,11 +631,14 @@
               <thead>
                 <tr>
                   <th>Rank</th>
+                  <th>Tanggal</th>
+                  <th>Waktu</th>
                   <th>Brand</th>
                   <th>Store</th>
                   <th>Produk / Permintaan</th>
                   <th>Kategori</th>
                   <th>Size</th>
+                  <th>Unit Price (Rp)</th>
                   <th>Total Qty</th>
                   <th>Total Lost Sales (Rp)</th>
                 </tr>
@@ -652,7 +655,7 @@
             <div class="actions">
               <input type="file" id="lsCsvFile" accept=".csv,text/csv" style="max-width: 300px" />
               <button type="button" id="importLsCsv">Import CSV Lost Sales</button>
-              <button type="button" class="secondary" id="downloadLsTemplate">Download Template CSV</button>
+              <button type="button" class="secondary" id="downloadLsTemplate">Download Data Lost Sales (CSV)</button>
             </div>
             <div id="lsImportMsg" aria-live="polite"></div>
           </div>
@@ -821,7 +824,7 @@
 
     <script>
       // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
-      const API_URL = "https://script.google.com/macros/s/AKfycbyrG37mRctMhJVt6FPynwIQbEuOnrB8aJGlnMbwGzN_OBfcghsoHYUeXS3mWHNwR0INCA/exec";
+      const API_URL = "https://script.google.com/macros/s/AKfycbywEKW52g4UeBPjz3QX3Wb0LPyJyJJVYASivLsAvQgXXTvDgzKgYpGcaVFWaKpndN2J8g/exec";
       const SESSION_KEY = "wmi_sales_live_session_v1";
 
       let currentUser = null;
@@ -1052,11 +1055,22 @@
         $("analysisEmpty").classList.toggle("hidden", rank.length > 0);
 
         const sorted = [...rs].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        const displayRows = sorted.slice(0, 500);
+        const isSuperAdmin = currentUser && currentUser.role === "super_admin";
         $("recordBody").innerHTML = displayRows
           .map(
-            (r) =>
-              `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.brand)}</td><td>${escapeHtml(r.store)}</td><td class="num">${fmt(r.target)}</td><td class="num">${fmt(r.sales)}</td><td class="num">${(r.target ? (r.sales / r.target) * 100 : 0).toFixed(1)}%</td><td class="num">${int(r.traffic)}</td><td class="num">${int(r.transactions)}</td><td class="num">${fmt(r.transactions ? r.sales / r.transactions : 0)}</td><td class="num">${(r.transactions ? r.units / r.transactions : 0).toFixed(2)}</td><td><button class="small secondary" data-edit="${escapeHtml(r.id)}">Edit</button> <button class="small danger" data-delete="${escapeHtml(r.id)}">Delete</button></td></tr>`,
+            (r) => `<tr>
+              <td>${escapeHtml(r.date)}</td>
+              <td>${escapeHtml(r.brand)}</td>
+              <td>${escapeHtml(r.store)}</td>
+              <td class="num">${fmt(r.target)}</td>
+              <td class="num">${fmt(r.sales)}</td>
+              <td class="num">${(r.target ? (r.sales / r.target) * 100 : 0).toFixed(1)}%</td>
+              <td class="num">${int(r.traffic)}</td>
+              <td class="num">${int(r.transactions)}</td>
+              <td class="num">${fmt(r.transactions ? r.sales / r.transactions : 0)}</td>
+              <td class="num">${(r.transactions ? r.units / r.transactions : 0).toFixed(2)}</td>
+              <td>${isSuperAdmin ? `<button class="small secondary" data-edit="${escapeHtml(r.id)}">Edit</button> <button class="small danger" data-delete="${escapeHtml(r.id)}">Delete</button>` : `<span class="badge">View only</span>`}</td>
+            </tr>`,
           )
           .join("");
         $("recordEmpty").classList.toggle("hidden", rs.length > 0);
@@ -1581,7 +1595,6 @@
         const list = db.stores.filter((s) => s.brand === $("lsBrand").value).map((s) => s.name);
         populateSelect($("lsStore"), list);
       });
-
       function renderLostSales() {
         if (!$("topLostSalesBody")) return;
         const b = $("filterBrand").value,
@@ -1590,23 +1603,27 @@
           to = $("toDate").value;
         const list = (db.lost_sales || []).filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!from || r.date >= from) && (!to || r.date <= to));
 
-        // Agregasi dipecah per Brand + Store + Product + Category + Size
+        // Agregasi dipecah per Tanggal + Waktu + Brand + Store + Product + Category + Size + Unit Price
         const grouped = {};
         list.forEach((r) => {
-          const key = `${r.brand}|||${r.store}|||${String(r.product).trim()}|||${r.category || "-"}|||${r.size || "-"}`;
+          const up = Number(r.unit_price) || 0;
+          const key = `${r.date || "-"}|||${r.time || "-"}|||${r.brand}|||${r.store}|||${String(r.product).trim()}|||${r.category || "-"}|||${r.size || "-"}|||${up}`;
           if (!grouped[key]) {
             grouped[key] = {
+              date: r.date || "-",
+              time: r.time || "-",
               brand: r.brand,
               store: r.store,
               product: r.product,
               category: r.category || "-",
               size: r.size || "-",
+              unit_price: up,
               qty: 0,
               total_lost_sales: 0,
             };
           }
           grouped[key].qty += Number(r.qty) || 0;
-          grouped[key].total_lost_sales += Number(r.total_lost_sales) || Number(r.qty || 0) * Number(r.unit_price || 0);
+          grouped[key].total_lost_sales += Number(r.total_lost_sales) || Number(r.qty || 0) * up;
         });
 
         const sorted = Object.values(grouped).sort((a, b) => (lsSortMode === "qty" ? b.qty - a.qty : b.total_lost_sales - a.total_lost_sales));
@@ -1616,11 +1633,14 @@
             (r, i) => `
           <tr>
             <td>${i + 1}</td>
+            <td>${escapeHtml(r.date)}</td>
+            <td>${escapeHtml(r.time)}</td>
             <td>${escapeHtml(r.brand)}</td>
             <td>${escapeHtml(r.store)}</td>
             <td><b>${escapeHtml(r.product)}</b></td>
             <td>${escapeHtml(r.category)}</td>
             <td>${escapeHtml(r.size)}</td>
+            <td class="num">${fmt(r.unit_price)}</td>
             <td class="num">${int(r.qty)}</td>
             <td class="num"><b>${fmt(r.total_lost_sales)}</b></td>
           </tr>
@@ -1679,8 +1699,25 @@
       });
 
       $("downloadLsTemplate")?.addEventListener("click", () => {
-        const sample = "date,time,brand,store,product,category,size,unit_price,qty\r\n2026-12-18,11:00,Brodo,Brodo Bekasi,Baju biru,Top,M,150000,2";
-        download("Template_Lost_Sales.csv", sample);
+        const b = $("filterBrand").value,
+          s = $("filterStore").value,
+          from = $("fromDate").value,
+          to = $("toDate").value;
+
+        const list = (db.lost_sales || []).filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!from || r.date >= from) && (!to || r.date <= to));
+
+        if (!list.length) {
+          alert("Belum ada data lost sales pada filter ini. Yang diunduh adalah file template contoh.");
+          const sample = "date,time,brand,store,product,category,size,unit_price,qty,total_lost_sales\r\n2026-12-18,11:00,Brodo,Brodo Bekasi,Baju biru,Top,M,150000,2,300000";
+          download("Template_Lost_Sales.csv", sample);
+          return;
+        }
+
+        const lsHeaders = ["date", "time", "brand", "store", "product", "category", "size", "unit_price", "qty", "total_lost_sales", "updated_by"];
+        const csvContent = [lsHeaders.join(","), ...list.map((r) => lsHeaders.map((h) => csvCell(r[h])).join(","))].join("\r\n");
+
+        const today = new Date().toISOString().slice(0, 10);
+        download(`Data_Lost_Sales_${today}.csv`, csvContent);
       });
 
       $("importLsCsv")?.addEventListener("click", async () => {
