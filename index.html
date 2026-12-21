@@ -1055,6 +1055,7 @@
         $("analysisEmpty").classList.toggle("hidden", rank.length > 0);
 
         const sorted = [...rs].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const displayRows = sorted.slice(0, 500);
         const isSuperAdmin = currentUser && currentUser.role === "super_admin";
         $("recordBody").innerHTML = displayRows
           .map(
