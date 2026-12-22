@@ -1597,6 +1597,33 @@
         const list = db.stores.filter((s) => s.brand === $("lsBrand").value).map((s) => s.name);
         populateSelect($("lsStore"), list);
       });
+
+      function formatWIB(val) {
+        const s = String(val || "")
+          .replace(/^'/, "")
+          .trim();
+        if (!s || s === "-") return "-";
+        if (/^\d{1,2}:\d{2}/.test(s)) {
+          return s.slice(0, 5) + " WIB";
+        }
+        if (s.includes("T")) {
+          const d = new Date(s);
+          if (!isNaN(d.getTime())) {
+            return (
+              d
+                .toLocaleTimeString("id-ID", {
+                  timeZone: "Asia/Jakarta",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                })
+                .replace(".", ":") + " WIB"
+            );
+          }
+        }
+        return s;
+      }
+
       function renderLostSales() {
         if (!$("topLostSalesBody")) return;
         const b = $("filterBrand").value,
