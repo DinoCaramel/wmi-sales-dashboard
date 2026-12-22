@@ -641,6 +641,7 @@
                   <th>Unit Price (Rp)</th>
                   <th>Total Qty</th>
                   <th>Total Lost Sales (Rp)</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="topLostSalesBody"></tbody>
@@ -824,7 +825,7 @@
 
     <script>
       // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
-      const API_URL = "https://script.google.com/macros/s/AKfycbw40eyWPXbpv297cot-lkYKDQ16_edLAKmeaYaebwkhwiPzES1WAvlbeRd40qc8COwv/exec";
+      const API_URL = "https://script.google.com/macros/s/AKfycbxUzuDYaIVMLmpq1_2IwM0mDkrvMLCnpn6zM3DAe4qZOx6Oyp-s3DoRvmUbIFbNIZPh/exec";
       const SESSION_KEY = "wmi_sales_live_session_v1";
 
       let currentUser = null;
@@ -1597,27 +1598,6 @@
         populateSelect($("lsStore"), list);
       });
       function renderLostSales() {
-        function formatWIB(val) {
-          const s = String(val || "").trim();
-          if (!s || s === "-") return "-";
-          if (s.includes("T")) {
-            const d = new Date(s);
-            if (!isNaN(d.getTime())) {
-              return (
-                d
-                  .toLocaleTimeString("id-ID", {
-                    timeZone: "Asia/Jakarta",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: false,
-                  })
-                  .replace(".", ":") + " WIB"
-              );
-            }
-          }
-          return s.slice(0, 5) + " WIB";
-        }
-
         if (!$("topLostSalesBody")) return;
         const b = $("filterBrand").value,
           s = $("filterStore").value,
@@ -1632,6 +1612,7 @@
           const key = `${r.date || "-"}|||${r.time || "-"}|||${r.brand}|||${r.store}|||${String(r.product).trim()}|||${r.category || "-"}|||${r.size || "-"}|||${up}`;
           if (!grouped[key]) {
             grouped[key] = {
+              ids: [],
               date: r.date || "-",
               time: r.time || "-",
               brand: r.brand,
@@ -1644,11 +1625,14 @@
               total_lost_sales: 0,
             };
           }
+          if (r.id) grouped[key].ids.push(String(r.id));
           grouped[key].qty += Number(r.qty) || 0;
           grouped[key].total_lost_sales += Number(r.total_lost_sales) || Number(r.qty || 0) * up;
         });
 
         const sorted = Object.values(grouped).sort((a, b) => (lsSortMode === "qty" ? b.qty - a.qty : b.total_lost_sales - a.total_lost_sales));
+
+        const isSuperAdmin = currentUser && String(currentUser.role).trim().toLowerCase() === "super_admin";
 
         $("topLostSalesBody").innerHTML = sorted
           .map(
@@ -1665,11 +1649,30 @@
             <td class="num">${fmt(r.unit_price)}</td>
             <td class="num">${int(r.qty)}</td>
             <td class="num"><b>${fmt(r.total_lost_sales)}</b></td>
+            <td>${isSuperAdmin ? `<button class="small danger" data-del-ls="${escapeHtml(r.ids.join(","))}">Delete</button>` : `<span class="badge">No Edit/Delete</span>`}</td>
           </tr>
         `,
           )
           .join("");
         $("topLostSalesEmpty").classList.toggle("hidden", sorted.length > 0);
+
+        // Event klik tombol Delete (khusus Super Admin)
+        document.querySelectorAll("[data-del-ls]").forEach((btn) =>
+          btn.addEventListener("click", async () => {
+            const ids = btn.dataset.delLs.split(",").filter(Boolean);
+            if (!ids.length) return;
+            if (!confirm(`Hapus ${ids.length} data lost sales ini dari Google Sheets?`)) return;
+            try {
+              for (const id of ids) {
+                const res = await apiPost({ action: "delete_lost_sales", id });
+                db = res.data;
+              }
+              renderAll();
+            } catch (err) {
+              alert("Gagal menghapus lost sales: " + err.message);
+            }
+          }),
+        );
       }
 
       $("sortLsQty")?.addEventListener("click", () => {
