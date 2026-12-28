@@ -585,6 +585,7 @@
           <button class="tab" data-tab="records">Sales records</button>
           <button class="tab" data-tab="analysis">Analysis</button>
           <button class="tab" data-tab="data">Import / Export</button>
+          <button class="tab" data-tab="perf">Sales Performance</button>
         </div>
 
         <section id="tab-entry" class="panel">
@@ -795,6 +796,76 @@
           <div id="importMessage" aria-live="polite"></div>
           <div class="notice"><b>CSV columns:</b> date, brand, store, target, sales, traffic, transactions, units, stockout_skus, complaints, readiness, notes. Format tanggal: YYYY-MM-DD.</div>
         </section>
+
+        <section id="tab-perf" class="panel hidden">
+          <h2>Sales Performance · Top 100 Product &amp; Top Category</h2>
+          <p class="sub">Mengikuti filter Brand, Store, dan Tanggal di bagian atas dashboard. Data diambil dari rekap ringkas (sp_summary).</p>
+
+          <!-- Khusus Super Admin: Import CSV Sales Performance -->
+          <div id="spAdminPanel" class="panel hidden" style="margin-top: 12px; background: #fafaff">
+            <h3 style="margin: 0 0 8px; font-size: 15px">Import CSV Sales Performance (Super Admin)</h3>
+            <p class="sub" style="margin: 0 0 12px">
+              Header wajib: <b>Tanggal, Brand Toko, Nama Toko, SKU, Nama Produk, Size, Kategori, Qty, Harga Satuan, Gross Sales, Diskon (Rp), Net Sales, Nama Sales, Metode Bayar, Nama Customer, Status / Retur</b>
+            </p>
+            <div class="actions">
+              <input type="file" id="spCsvFile" accept=".csv,text/csv" style="max-width: 300px" />
+              <button type="button" id="importSpCsv">Import CSV Sales Performance</button>
+            </div>
+            <div id="spImportStatus" aria-live="polite"></div>
+          </div>
+
+          <!-- Grafik Top 10 Product -->
+          <div style="margin-top: 20px">
+            <h3 style="font-size: 15px; margin: 0 0 10px">Grafik Top 10 Product</h3>
+            <div id="spChartContainer"></div>
+          </div>
+
+          <!-- Tabel Top 100 Product -->
+          <div style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+            <h3 style="margin: 0; font-size: 15px">Top 100 Product</h3>
+            <div class="actions" style="margin-top: 0">
+              <button type="button" class="small secondary" id="spSortQty">Urutkan by Qty</button>
+              <button type="button" class="small orange" id="spSortVal">Urutkan by Value (Rp)</button>
+            </div>
+          </div>
+          <div class="tablewrap" style="margin-top: 10px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>SKU</th>
+                  <th>Nama Produk</th>
+                  <th>Kategori</th>
+                  <th>Total Qty</th>
+                  <th>Total Revenue (Net Sales)</th>
+                </tr>
+              </thead>
+              <tbody id="spTopProductBody"></tbody>
+            </table>
+          </div>
+          <div id="spProductEmpty" class="empty hidden">Belum ada data Sales Performance pada filter ini.</div>
+
+          <!-- Tabel Top Category -->
+          <div style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+            <h3 style="margin: 0; font-size: 15px">Top Category</h3>
+            <div class="actions" style="margin-top: 0">
+              <button type="button" class="small secondary" id="catSortAZ">Sortir A → Z</button>
+              <button type="button" class="small secondary" id="catSortZA">Sortir Z → A</button>
+            </div>
+          </div>
+          <div class="tablewrap" style="margin-top: 10px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kategori</th>
+                  <th>Total Qty</th>
+                  <th>Total Revenue (Net Sales)</th>
+                </tr>
+              </thead>
+              <tbody id="spTopCategoryBody"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </main>
     <footer>WMI Daily Sales Monitoring Dashboard · Terhubung langsung ke Google Sheets via Google Apps Script.</footer>
@@ -825,7 +896,7 @@
 
     <script>
       // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
-      const API_URL = "https://script.google.com/macros/s/AKfycbzvu4aCgzF6VfH_9Y6jWR2wMnnGmHabo6Xu6Di-mL0mdH2Nq4SC-jvXYsAmOP70tL8rOw/exec";
+      const API_URL = "https://script.google.com/macros/s/AKfycbzUELoePwkALw3q7QiAB-xlr_5QcFlX7hc288DKO4dnn70M8YmoCZUWzX9rJWcYTki2GQ/exec";
       const SESSION_KEY = "wmi_sales_live_session_v1";
 
       let currentUser = null;
@@ -1424,7 +1495,8 @@
         (btn) =>
           (btn.onclick = () => {
             document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === btn));
-            ["entry", "master", "records", "analysis", "data"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== btn.dataset.tab));
+            ["entry", "master", "records", "analysis", "data", "perf"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== btn.dataset.tab));
+            if (btn.dataset.tab === "perf") renderSalesPerformance();
             if (btn.dataset.tab === "master") renderMasters();
             if (btn.dataset.tab === "records" || btn.dataset.tab === "analysis") renderDashboard();
             if (btn.dataset.tab === "analysis") {
@@ -1776,7 +1848,9 @@
         const file = $("lsCsvFile").files[0];
         if (!file) return message("lsImportMsg", "Pilih file CSV terlebih dahulu.", "error");
         try {
-          const rows = parseCSV(await file.text());
+          const rawText = (await file.text()).replace(/^\uFEFF/, "");
+          const delimiter = rawText.split(/\r?\n/)[0].includes(";") ? ";" : ",";
+          const rows = parseCSV(rawText.replace(new RegExp(delimiter, "g"), ","));
           const hs = rows.shift().map((x) => x.trim().toLowerCase());
           const idx = (h) => hs.indexOf(h);
           const items = rows
@@ -1821,6 +1895,125 @@
         renderLostSales();
       };
       ["filterBrand", "filterStore", "fromDate", "toDate"].forEach((id) => $(id).addEventListener("change", renderLostSales));
+
+      let spProductSort = "value";
+      let spCatSort = "AZ";
+
+      $("spSortQty")?.addEventListener("click", () => {
+        spProductSort = "qty";
+        renderSalesPerformance();
+      });
+      $("spSortVal")?.addEventListener("click", () => {
+        spProductSort = "value";
+        renderSalesPerformance();
+      });
+      $("catSortAZ")?.addEventListener("click", () => {
+        spCatSort = "AZ";
+        renderSalesPerformance();
+      });
+      $("catSortZA")?.addEventListener("click", () => {
+        spCatSort = "ZA";
+        renderSalesPerformance();
+      });
+
+      function renderSalesPerformance() {
+        if (!$("spTopProductBody")) return;
+        const isSuperAdmin = currentUser && String(currentUser.role).trim().toLowerCase() === "super_admin";
+        $("spAdminPanel")?.classList.toggle("hidden", !isSuperAdmin);
+
+        const b = $("filterBrand").value;
+        const s = $("filterStore").value;
+        const fromM = $("fromDate").value ? $("fromDate").value.slice(0, 7) : "";
+        const toM = $("toDate").value ? $("toDate").value.slice(0, 7) : "";
+
+        const rows = (db.sales_performance || []).filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!fromM || r.month >= fromM) && (!toM || r.month <= toM));
+
+        const prodMap = {};
+        const catMap = {};
+        rows.forEach((r) => {
+          const pKey = (r.sku || "-") + "|||" + (r.product || "-");
+          if (!prodMap[pKey]) prodMap[pKey] = { sku: r.sku || "-", product: r.product || "-", category: r.category || "-", qty: 0, revenue: 0 };
+          prodMap[pKey].qty += Number(r.qty) || 0;
+          prodMap[pKey].revenue += Number(r.net_sales) || 0;
+
+          const cKey = r.category || "Tanpa Kategori";
+          if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
+          catMap[cKey].qty += Number(r.qty) || 0;
+          catMap[cKey].revenue += Number(r.net_sales) || 0;
+        });
+
+        const topProducts = Object.values(prodMap)
+          .sort((a, b) => (spProductSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue))
+          .slice(0, 100);
+
+        $("spTopProductBody").innerHTML = topProducts
+          .map(
+            (p, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${escapeHtml(p.sku)}</td>
+            <td><b>${escapeHtml(p.product)}</b></td>
+            <td>${escapeHtml(p.category)}</td>
+            <td class="num">${int(p.qty)}</td>
+            <td class="num"><b>${fmt(p.revenue)}</b></td>
+          </tr>
+        `,
+          )
+          .join("");
+        $("spProductEmpty")?.classList.toggle("hidden", topProducts.length > 0);
+
+        const top10 = topProducts.slice(0, 10);
+        const maxVal = Math.max(...top10.map((p) => (spProductSort === "qty" ? p.qty : p.revenue)), 1);
+        $("spChartContainer").innerHTML = top10.length
+          ? top10
+              .map((p) => {
+                const val = spProductSort === "qty" ? p.qty : p.revenue;
+                const pct = Math.max((val / maxVal) * 100, 2);
+                return `<div class="chartrow"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.product)}</b><div class="bar"><span style="width:${pct}%"></span></div><span style="text-align:right">${spProductSort === "qty" ? int(val) + " pcs" : fmt(val)}</span></div>`;
+              })
+              .join("")
+          : '<div class="empty">Belum ada data grafik.</div>';
+
+        const cats = Object.values(catMap).sort((a, b) => (spCatSort === "AZ" ? a.category.localeCompare(b.category) : b.category.localeCompare(a.category)));
+        $("spTopCategoryBody").innerHTML = cats
+          .map(
+            (c) => `
+          <tr>
+            <td><b>${escapeHtml(c.category)}</b></td>
+            <td class="num">${int(c.qty)}</td>
+            <td class="num">${fmt(c.revenue)}</td>
+          </tr>
+        `,
+          )
+          .join("");
+      }
+
+      $("importSpCsv")?.addEventListener("click", async () => {
+        const file = $("spCsvFile")?.files?.[0];
+        if (!file) return message("spImportStatus", "Pilih file CSV terlebih dahulu.", "error");
+        try {
+          const rawText = (await file.text()).replace(/^\uFEFF/, "");
+          const delimiter = rawText.split(/\r?\n/)[0].includes(";") ? ";" : ",";
+          const rows = parseCSV(rawText.replace(new RegExp(delimiter, "g"), ","));
+          const hs = rows.shift().map((x) => x.trim());
+          const items = rows
+            .filter((r) => r.length && r.some(Boolean))
+            .map((r) => {
+              const obj = {};
+              hs.forEach((h, i) => (obj[h] = (r[i] || "").trim()));
+              return obj;
+            });
+          message("spImportStatus", `Mengunggah ${items.length} baris Sales Performance...`, "success");
+          const res = await apiPost({ action: "bulk_add_sales_performance", items });
+          db = res.data;
+          renderSalesPerformance();
+          message("spImportStatus", `Selesai: ${res.summary}`);
+        } catch (err) {
+          message("spImportStatus", "Gagal import: " + err.message, "error");
+        }
+      });
+
+      ["filterBrand", "filterStore", "fromDate", "toDate"].forEach((id) => $(id).addEventListener("change", renderSalesPerformance));
     </script>
   </body>
 </html>
