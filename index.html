@@ -633,16 +633,13 @@
                 <tr>
                   <th>Rank</th>
                   <th>Tanggal</th>
-                  <th>Waktu</th>
-                  <th>Brand</th>
-                  <th>Store</th>
-                  <th>Produk / Permintaan</th>
+                  <th>No. Trx</th>
+                  <th>SKU</th>
+                  <th>Nama Produk</th>
                   <th>Kategori</th>
-                  <th>Size</th>
-                  <th>Unit Price (Rp)</th>
+                  <th>Customer</th>
                   <th>Total Qty</th>
-                  <th>Total Lost Sales (Rp)</th>
-                  <th>Action</th>
+                  <th>Total Revenue (Net Sales)</th>
                 </tr>
               </thead>
               <tbody id="topLostSalesBody"></tbody>
@@ -896,7 +893,7 @@
 
     <script>
       // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
-      const API_URL = "https://script.google.com/macros/s/AKfycbyfskFu7cO6JLm-lXKmeunRM30qkzMaTB_lDgxhZlLRqPPN6A0I3HXt5OWq5SF9dg7ZMw/exec";
+      const API_URL = "https://script.google.com/macros/s/AKfycbzN4eKmEDyU89_FJ0kt64QH8QCAdn54-UYdS4MKPnNNdsm6HpvbS9JvFd_20jC_CUz4wA/exec";
       const SESSION_KEY = "wmi_sales_live_session_v1";
 
       let currentUser = null;
@@ -1932,9 +1929,25 @@
         const catMap = {};
         rows.forEach((r) => {
           const pKey = (r.sku || "-") + "|||" + (r.product || "-");
-          if (!prodMap[pKey]) prodMap[pKey] = { sku: r.sku || "-", product: r.product || "-", category: r.category || "-", qty: 0, revenue: 0 };
+          if (!prodMap[pKey]) {
+            prodMap[pKey] = {
+              date: r.date || "-",
+              no_trx: r.no_trx || "-",
+              sku: r.sku || "-",
+              product: r.product || "-",
+              category: r.category || "-",
+              customer: r.customer || "-",
+              qty: 0,
+              revenue: 0,
+            };
+          }
           prodMap[pKey].qty += Number(r.qty) || 0;
           prodMap[pKey].revenue += Number(r.net_sales) || 0;
+          if (r.date && r.date >= prodMap[pKey].date) {
+            prodMap[pKey].date = r.date;
+            if (r.no_trx && r.no_trx !== "-") prodMap[pKey].no_trx = r.no_trx;
+            if (r.customer && r.customer !== "-") prodMap[pKey].customer = r.customer;
+          }
 
           const cKey = r.category || "Tanpa Kategori";
           if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
@@ -1951,9 +1964,12 @@
             (p, i) => `
           <tr>
             <td>${i + 1}</td>
+            <td>${escapeHtml(p.date)}</td>
+            <td>${escapeHtml(p.no_trx)}</td>
             <td>${escapeHtml(p.sku)}</td>
             <td><b>${escapeHtml(p.product)}</b></td>
             <td>${escapeHtml(p.category)}</td>
+            <td>${escapeHtml(p.customer)}</td>
             <td class="num">${int(p.qty)}</td>
             <td class="num"><b>${fmt(p.revenue)}</b></td>
           </tr>
