@@ -2033,6 +2033,7 @@
           .join("");
         $("spProductEmpty")?.classList.toggle("hidden", topProducts.length > 0);
 
+        const top10 = topProducts.slice(0, 10);
         const maxVal = Math.max(...top10.map((p) => (spProductSort === "qty" ? p.qty : p.revenue)), 1);
         $("spChartContainer").innerHTML = top10.length
           ? top10
