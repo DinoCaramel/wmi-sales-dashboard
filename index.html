@@ -832,14 +832,23 @@
             <table>
               <thead>
                 <tr>
-                  <th>Rank</th>
-                  <th>Brand</th>
-                  <th>Store</th>
+                  <th>Tanggal</th>
+                  <th>Brand Toko</th>
+                  <th>Nama Toko</th>
+                  <th>No. Trx</th>
                   <th>SKU</th>
                   <th>Nama Produk</th>
+                  <th>Size</th>
                   <th>Kategori</th>
-                  <th>Total Qty</th>
-                  <th>Total Revenue (Net Sales)</th>
+                  <th>Qty</th>
+                  <th>Harga Satuan</th>
+                  <th>Gross Sales</th>
+                  <th>Diskon (Rp)</th>
+                  <th>Net Sales</th>
+                  <th>Nama Sales</th>
+                  <th>Metode Bayar</th>
+                  <th>Nama Customer</th>
+                  <th>Status / Retur</th>
                 </tr>
               </thead>
               <tbody id="spTopProductBody"></tbody>
@@ -1984,15 +1993,22 @@
             (r) => `
           <tr>
             <td>${escapeHtml(String(r.date || "").slice(0, 10))}</td>
-            <td>${escapeHtml(r.no_trx || "-")}</td>
             <td>${escapeHtml(r.brand || "-")}</td>
             <td>${escapeHtml(r.store || "-")}</td>
+            <td>${escapeHtml(r.no_trx || "-")}</td>
             <td>${escapeHtml(r.sku || "-")}</td>
             <td><b>${escapeHtml(r.product || "-")}</b></td>
+            <td>${escapeHtml(r.size || "-")}</td>
             <td>${escapeHtml(r.category || "-")}</td>
-            <td>${escapeHtml(r.customer || "-")}</td>
             <td class="num">${int(r.qty)}</td>
+            <td class="num">${fmt(r.unit_price)}</td>
+            <td class="num">${fmt(r.gross_sales)}</td>
+            <td class="num">${fmt(r.discount)}</td>
             <td class="num"><b>${fmt(r.net_sales)}</b></td>
+            <td>${escapeHtml(r.sales_name || "-")}</td>
+            <td>${escapeHtml(r.payment_method || "-")}</td>
+            <td>${escapeHtml(r.customer || "-")}</td>
+            <td>${escapeHtml(r.status || "-")}</td>
           </tr>
         `,
           )
