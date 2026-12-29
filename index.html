@@ -2044,20 +2044,26 @@
         renderSpDetailTable();
       });
 
-      // Download CSV Top 100 Product (sesuai filter & urutan aktif)
+      // Helper khusus CSV ramah Excel Indonesia (pemisah titik koma ";")
+      function csvCellExcel(v) {
+        const s = String(v ?? "");
+        return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }
+
+      // Download CSV Top 100 Product
       $("downloadSpTop100")?.addEventListener("click", () => {
         if (!spCachedProducts.length) {
           alert("Belum ada data Top 100 Product untuk diunduh pada filter ini.");
           return;
         }
         const cols = ["Rank", "Brand", "Store", "SKU", "Nama Produk", "Kategori", "Total Qty", "Total Revenue (Net Sales)"];
-        const rows = spCachedProducts.map((p, i) => [i + 1, p.brand, p.store, p.sku, p.product, p.category, p.qty, p.revenue].map(csvCell).join(","));
-        const csv = [cols.join(","), ...rows].join("\r\n");
+        const rows = spCachedProducts.map((p, i) => [i + 1, p.brand, p.store, p.sku, p.product, p.category, p.qty, Math.round(p.revenue || 0)].map(csvCellExcel).join(";"));
+        const csv = "sep=;\r\n" + [cols.join(";"), ...rows].join("\r\n");
         const today = new Date().toISOString().slice(0, 10);
         download(`Top_100_Products_${today}.csv`, csv);
       });
 
-      // Download CSV Detail Sales Performance (17 kolom lengkap, sesuai filter aktif)
+      // Download CSV Detail Sales Performance (17 kolom lengkap)
       $("downloadSpDetail")?.addEventListener("click", () => {
         if (!spCachedDetails.length) {
           alert("Belum ada data Detail Sales Performance untuk diunduh pada filter ini.");
@@ -2083,11 +2089,29 @@
           "Status / Retur",
         ];
         const rows = spCachedDetails.map((r) =>
-          [String(r.date || "").slice(0, 10), r.brand, r.store, r.no_trx, r.sku, r.product, r.size, r.category, r.qty, r.unit_price, r.gross_sales, r.discount, r.net_sales, r.sales_name, r.payment_method, r.customer, r.status]
-            .map(csvCell)
-            .join(","),
+          [
+            String(r.date || "").slice(0, 10),
+            r.brand,
+            r.store,
+            r.no_trx,
+            r.sku,
+            r.product,
+            r.size,
+            r.category,
+            r.qty,
+            Math.round(r.unit_price || 0),
+            Math.round(r.gross_sales || 0),
+            Math.round(r.discount || 0),
+            Math.round(r.net_sales || 0),
+            r.sales_name,
+            r.payment_method,
+            r.customer,
+            r.status,
+          ]
+            .map(csvCellExcel)
+            .join(";"),
         );
-        const csv = [cols.join(","), ...rows].join("\r\n");
+        const csv = "sep=;\r\n" + [cols.join(";"), ...rows].join("\r\n");
         const today = new Date().toISOString().slice(0, 10);
         download(`Detail_Sales_Performance_${today}.csv`, csv);
       });
