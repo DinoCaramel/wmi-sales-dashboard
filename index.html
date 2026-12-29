@@ -814,13 +814,13 @@
             <div id="spImportStatus" aria-live="polite"></div>
           </div>
 
-          <!-- Grafik Top 10 Product -->
+          <!-- 1. Grafik Pie Chart Top Category -->
           <div style="margin-top: 20px">
-            <h3 style="font-size: 15px; margin: 0 0 10px">Grafik Top 10 Product</h3>
-            <div id="spChartContainer"></div>
+            <h3 style="font-size: 15px; margin: 0 0 10px">Grafik Top Category (Pie Chart)</h3>
+            <div id="spChartContainer" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: center; padding: 12px 0"></div>
           </div>
 
-          <!-- Tabel Top 100 Product -->
+          <!-- 2. Tabel Top 100 Product (tanpa Tanggal, No. Trx, Customer) + Pagination 10 data -->
           <div style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
             <h3 style="margin: 0; font-size: 15px">Top 100 Product</h3>
             <div class="actions" style="margin-top: 0">
@@ -833,14 +833,11 @@
               <thead>
                 <tr>
                   <th>Rank</th>
-                  <th>Tanggal</th>
-                  <th>No. Trx</th>
                   <th>Brand</th>
                   <th>Store</th>
                   <th>SKU</th>
                   <th>Nama Produk</th>
                   <th>Kategori</th>
-                  <th>Customer</th>
                   <th>Total Qty</th>
                   <th>Total Revenue (Net Sales)</th>
                 </tr>
@@ -849,9 +846,49 @@
             </table>
           </div>
           <div id="spProductEmpty" class="empty hidden">Belum ada data Sales Performance pada filter ini.</div>
+          <div id="spProductPager" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted)">
+            <span id="spProductPageInfo"></span>
+            <div style="display: flex; gap: 8px">
+              <button type="button" class="small secondary" id="spProdPrev">← Previous</button>
+              <button type="button" class="small secondary" id="spProdNext">Next →</button>
+            </div>
+          </div>
 
-          <!-- Tabel Top Category -->
-          <div style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+          <!-- 3. Tabel Detail Sales Performance + Pagination 10 data -->
+          <div style="margin-top: 28px">
+            <h3 style="margin: 0 0 4px; font-size: 15px">Detail Sales Performance</h3>
+            <p class="sub" style="margin: 0">Seluruh baris transaksi sesuai filter, ditampilkan 10 data per halaman.</p>
+          </div>
+          <div class="tablewrap" style="margin-top: 10px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>No. Trx</th>
+                  <th>Brand</th>
+                  <th>Store</th>
+                  <th>SKU</th>
+                  <th>Nama Produk</th>
+                  <th>Kategori</th>
+                  <th>Customer</th>
+                  <th>Qty</th>
+                  <th>Net Sales (Rp)</th>
+                </tr>
+              </thead>
+              <tbody id="spDetailBody"></tbody>
+            </table>
+          </div>
+          <div id="spDetailEmpty" class="empty hidden">Belum ada detail transaksi pada filter ini.</div>
+          <div id="spDetailPager" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted)">
+            <span id="spDetailPageInfo"></span>
+            <div style="display: flex; gap: 8px">
+              <button type="button" class="small secondary" id="spDetailPrev">← Previous</button>
+              <button type="button" class="small secondary" id="spDetailNext">Next →</button>
+            </div>
+          </div>
+
+          <!-- 4. Tabel Top Category -->
+          <div style="margin-top: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
             <h3 style="margin: 0; font-size: 15px">Top Category</h3>
             <div class="actions" style="margin-top: 0">
               <button type="button" class="small secondary" id="catSortAZ">Sortir A → Z</button>
@@ -1911,13 +1948,111 @@
 
       let spProductSort = "value";
       let spCatSort = "AZ";
+      let spProdPage = 1;
+      let spDetailPage = 1;
+      const SP_PAGE_SIZE = 10;
+
+      let spCachedProducts = [];
+      let spCachedDetails = [];
+
+      function renderSpProductTable() {
+        const total = spCachedProducts.length;
+        const totalPages = Math.max(1, Math.ceil(total / SP_PAGE_SIZE));
+        if (spProdPage > totalPages) spProdPage = totalPages;
+        if (spProdPage < 1) spProdPage = 1;
+
+        const start = (spProdPage - 1) * SP_PAGE_SIZE;
+        const pageItems = spCachedProducts.slice(start, start + SP_PAGE_SIZE);
+
+        $("spTopProductBody").innerHTML = pageItems
+          .map(
+            (p, i) => `
+          <tr>
+            <td>${start + i + 1}</td>
+            <td>${escapeHtml(p.brand)}</td>
+            <td>${escapeHtml(p.store)}</td>
+            <td>${escapeHtml(p.sku)}</td>
+            <td><b>${escapeHtml(p.product)}</b></td>
+            <td>${escapeHtml(p.category)}</td>
+            <td class="num">${int(p.qty)}</td>
+            <td class="num"><b>${fmt(p.revenue)}</b></td>
+          </tr>
+        `,
+          )
+          .join("");
+
+        $("spProductEmpty")?.classList.toggle("hidden", total > 0);
+        $("spProductPager")?.classList.toggle("hidden", total === 0);
+        if ($("spProductPageInfo")) {
+          $("spProductPageInfo").textContent = total ? `Halaman ${spProdPage} dari ${totalPages} · Menampilkan ${start + 1}–${Math.min(start + SP_PAGE_SIZE, total)} dari ${total} produk` : "";
+        }
+        if ($("spProdPrev")) $("spProdPrev").disabled = spProdPage <= 1;
+        if ($("spProdNext")) $("spProdNext").disabled = spProdPage >= totalPages;
+      }
+
+      function renderSpDetailTable() {
+        if (!$("spDetailBody")) return;
+        const total = spCachedDetails.length;
+        const totalPages = Math.max(1, Math.ceil(total / SP_PAGE_SIZE));
+        if (spDetailPage > totalPages) spDetailPage = totalPages;
+        if (spDetailPage < 1) spDetailPage = 1;
+
+        const start = (spDetailPage - 1) * SP_PAGE_SIZE;
+        const pageItems = spCachedDetails.slice(start, start + SP_PAGE_SIZE);
+
+        $("spDetailBody").innerHTML = pageItems
+          .map(
+            (r) => `
+          <tr>
+            <td>${escapeHtml(String(r.date || "").slice(0, 10))}</td>
+            <td>${escapeHtml(r.no_trx || "-")}</td>
+            <td>${escapeHtml(r.brand || "-")}</td>
+            <td>${escapeHtml(r.store || "-")}</td>
+            <td>${escapeHtml(r.sku || "-")}</td>
+            <td><b>${escapeHtml(r.product || "-")}</b></td>
+            <td>${escapeHtml(r.category || "-")}</td>
+            <td>${escapeHtml(r.customer || "-")}</td>
+            <td class="num">${int(r.qty)}</td>
+            <td class="num"><b>${fmt(r.net_sales)}</b></td>
+          </tr>
+        `,
+          )
+          .join("");
+
+        $("spDetailEmpty")?.classList.toggle("hidden", total > 0);
+        $("spDetailPager")?.classList.toggle("hidden", total === 0);
+        if ($("spDetailPageInfo")) {
+          $("spDetailPageInfo").textContent = total ? `Halaman ${spDetailPage} dari ${totalPages} · Menampilkan ${start + 1}–${Math.min(start + SP_PAGE_SIZE, total)} dari ${int(total)} transaksi` : "";
+        }
+        if ($("spDetailPrev")) $("spDetailPrev").disabled = spDetailPage <= 1;
+        if ($("spDetailNext")) $("spDetailNext").disabled = spDetailPage >= totalPages;
+      }
+
+      $("spProdPrev")?.addEventListener("click", () => {
+        spProdPage--;
+        renderSpProductTable();
+      });
+      $("spProdNext")?.addEventListener("click", () => {
+        spProdPage++;
+        renderSpProductTable();
+      });
+      $("spDetailPrev")?.addEventListener("click", () => {
+        spDetailPage--;
+        renderSpDetailTable();
+      });
+      $("spDetailNext")?.addEventListener("click", () => {
+        spDetailPage++;
+        renderSpDetailTable();
+      });
 
       $("spSortQty")?.addEventListener("click", () => {
         spProductSort = "qty";
+        spProdPage = 1;
         renderSalesPerformance();
       });
       $("spSortVal")?.addEventListener("click", () => {
         spProductSort = "value";
+        spProdPage = 1;
         renderSalesPerformance();
       });
       $("catSortAZ")?.addEventListener("click", () => {
@@ -1936,8 +2071,8 @@
 
         const b = $("filterBrand").value;
         const s = $("filterStore").value;
-        const fromD = $("fromDate").value; // format YYYY-MM-DD
-        const toD = $("toDate").value; // format YYYY-MM-DD
+        const fromD = $("fromDate").value;
+        const toD = $("toDate").value;
         const norm = (v) =>
           String(v || "")
             .trim()
@@ -1947,10 +2082,11 @@
           const rDate = String(r.date || "").slice(0, 10);
           const matchBrand = !b || norm(r.brand).includes(norm(b)) || norm(b).includes(norm(r.brand));
           const matchStore = !s || norm(r.store).includes(norm(s)) || norm(s).includes(norm(r.store));
-          return matchBrand && matchStore && (!fromD || (rDate && rDate >= fromD)) && (!toD || (rDate && rDate <= toD));
+          const matchFrom = !fromD || (rDate && rDate >= fromD);
+          const matchTo = !toD || (rDate && rDate <= toD);
+          return matchBrand && matchStore && matchFrom && matchTo;
         });
 
-        // Daftar kata kunci produk non-pakai yang dikecualikan dari Top 100
         const excludedKeywords = [
           "shopping bag",
           "paper bag",
@@ -1988,80 +2124,103 @@
 
         const prodMap = {};
         const catMap = {};
+        const detailRows = [];
+
         rows.forEach((r) => {
-          // Kecualikan produk non-pakai (shopping bag, paperbag, voucher, discount, delivery, dll)
           if (isExcludedProduct(r.product, r.category)) return;
 
-          // Hitung Top Category
+          detailRows.push(r);
+
           const cKey = r.category || "Tanpa Kategori";
           if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
           catMap[cKey].qty += Number(r.qty) || 0;
           catMap[cKey].revenue += Number(r.net_sales) || 0;
 
-          // Hitung Top 100 Product
           const pKey = (r.sku || "-") + "|||" + (r.product || "-");
           if (!prodMap[pKey]) {
             prodMap[pKey] = {
-              date: r.date || "-",
-              no_trx: r.no_trx || "-",
               brand: r.brand || "-",
               store: r.store || "-",
               sku: r.sku || "-",
               product: r.product || "-",
               category: r.category || "-",
-              customer: r.customer || "-",
               qty: 0,
               revenue: 0,
             };
           }
           prodMap[pKey].qty += Number(r.qty) || 0;
           prodMap[pKey].revenue += Number(r.net_sales) || 0;
-          if (r.date && r.date >= prodMap[pKey].date) {
-            prodMap[pKey].date = r.date;
-            if (r.no_trx && r.no_trx !== "-") prodMap[pKey].no_trx = r.no_trx;
-            if (r.brand && r.brand !== "-") prodMap[pKey].brand = r.brand;
-            if (r.store && r.store !== "-") prodMap[pKey].store = r.store;
-            if (r.customer && r.customer !== "-") prodMap[pKey].customer = r.customer;
-          }
         });
 
-        const topProducts = Object.values(prodMap)
+        // 1. Pie Chart Top Category (SVG murni)
+        const catArray = Object.values(catMap).sort((a, b) => (spProductSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue));
+        const totalCatMetric = catArray.reduce((acc, c) => acc + (spProductSort === "qty" ? c.qty : c.revenue), 0);
+        const palette = ["#221fa6", "#f9951f", "#16865b", "#c33d48", "#6f42c1", "#0d9488", "#d97706", "#3b82f6", "#e11d48", "#64748b"];
+
+        if (!catArray.length || totalCatMetric <= 0) {
+          $("spChartContainer").innerHTML = '<div class="empty">Belum ada data grafik.</div>';
+        } else {
+          const chartData = catArray.slice(0, 9);
+          if (catArray.length > 9) {
+            const others = catArray.slice(9).reduce((acc, c) => ({ qty: acc.qty + c.qty, revenue: acc.revenue + c.revenue }), { qty: 0, revenue: 0 });
+            chartData.push({ category: "Lainnya", qty: others.qty, revenue: others.revenue });
+          }
+
+          let cumulative = 0;
+          const slices = chartData.map((c, idx) => {
+            const val = spProductSort === "qty" ? c.qty : c.revenue;
+            const pct = val / totalCatMetric;
+            const startAngle = cumulative * 2 * Math.PI;
+            cumulative += pct;
+            const endAngle = cumulative * 2 * Math.PI;
+            const color = palette[idx % palette.length];
+
+            const x1 = 110 + 100 * Math.cos(startAngle - Math.PI / 2);
+            const y1 = 110 + 100 * Math.sin(startAngle - Math.PI / 2);
+            const x2 = 110 + 100 * Math.cos(endAngle - Math.PI / 2);
+            const y2 = 110 + 100 * Math.sin(endAngle - Math.PI / 2);
+            const largeArc = pct > 0.5 ? 1 : 0;
+
+            const path =
+              pct >= 0.9999
+                ? `<circle cx="110" cy="110" r="100" fill="${color}" />`
+                : `<path d="M110,110 L${x1.toFixed(2)},${y1.toFixed(2)} A100,100 0 ${largeArc},1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${color}" stroke="#fff" stroke-width="1.5" />`;
+            return { ...c, val, pct: (pct * 100).toFixed(1), color, path };
+          });
+
+          const svg = `<svg viewBox="0 0 220 220" width="220" height="220" style="flex-shrink:0">${slices.map((s) => s.path).join("")}</svg>`;
+          const legend =
+            `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 16px;flex:1;min-width:220px">` +
+            slices
+              .map(
+                (s) => `
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+                <span style="width:12px;height:12px;border-radius:3px;background:${s.color};flex-shrink:0"></span>
+                <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                  <b>${escapeHtml(s.category)}</b> · ${s.pct}%
+                  <div style="color:var(--muted);font-size:11px">${spProductSort === "qty" ? int(s.val) + " pcs" : fmt(s.val)}</div>
+                </div>
+              </div>
+            `,
+              )
+              .join("") +
+            `</div>`;
+          $("spChartContainer").innerHTML = svg + legend;
+        }
+
+        // 2. Top 100 Product (disimpan ke cache untuk pagination 10 data)
+        spCachedProducts = Object.values(prodMap)
           .sort((a, b) => (spProductSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue))
           .slice(0, 100);
+        spProdPage = 1;
+        renderSpProductTable();
 
-        $("spTopProductBody").innerHTML = topProducts
-          .map(
-            (p, i) => `
-          <tr>
-            <td>${i + 1}</td>
-            <td>${escapeHtml(p.date)}</td>
-            <td>${escapeHtml(p.no_trx)}</td>
-            <td>${escapeHtml(p.brand)}</td>
-            <td>${escapeHtml(p.store)}</td>
-            <td>${escapeHtml(p.sku)}</td>
-            <td><b>${escapeHtml(p.product)}</b></td>
-            <td>${escapeHtml(p.category)}</td>
-            <td>${escapeHtml(p.customer)}</td>
-            <td class="num">${int(p.qty)}</td>
-            <td class="num"><b>${fmt(p.revenue)}</b></td>
-          </tr>
-        `,
-          )
-          .join("");
-        $("spProductEmpty")?.classList.toggle("hidden", topProducts.length > 0);
+        // 3. Detail Sales Performance (disimpan ke cache untuk pagination 10 data)
+        spCachedDetails = [...detailRows].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        spDetailPage = 1;
+        renderSpDetailTable();
 
-        const top10 = topProducts.slice(0, 10);
-        const maxVal = Math.max(...top10.map((p) => (spProductSort === "qty" ? p.qty : p.revenue)), 1);
-        $("spChartContainer").innerHTML = top10.length
-          ? top10
-              .map((p) => {
-                const val = spProductSort === "qty" ? p.qty : p.revenue;
-                const pct = Math.max((val / maxVal) * 100, 2);
-                return `<div class="chartrow"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.product)}</b><div class="bar"><span style="width:${pct}%"></span></div><span style="text-align:right">${spProductSort === "qty" ? int(val) + " pcs" : fmt(val)}</span></div>`;
-              })
-              .join("")
-          : '<div class="empty">Belum ada data grafik.</div>';
-
+        // 4. Tabel Top Category
         const cats = Object.values(catMap).sort((a, b) => (spCatSort === "AZ" ? a.category.localeCompare(b.category) : b.category.localeCompare(a.category)));
         $("spTopCategoryBody").innerHTML = cats
           .map(
