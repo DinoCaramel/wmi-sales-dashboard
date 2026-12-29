@@ -1050,7 +1050,14 @@
           s = $("filterStore").value,
           from = $("fromDate").value,
           to = $("toDate").value;
-        return db.records.filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!from || r.date >= from) && (!to || r.date <= to));
+        const norm = (v) =>
+          String(v || "")
+            .trim()
+            .toLowerCase();
+        return db.records.filter((r) => {
+          const rDate = String(r.date || "").slice(0, 10);
+          return (!b || norm(r.brand) === norm(b)) && (!s || norm(r.store) === norm(s)) && (!from || (rDate && rDate >= from)) && (!to || (rDate && rDate <= to));
+        });
       }
 
       function populateSelect(el, items, placeholder) {
@@ -1494,6 +1501,7 @@
         renderDashboard();
         renderComparisons();
         renderTrendAndForecast();
+        renderSalesPerformance();
       };
 
       document.querySelectorAll(".tab").forEach(
