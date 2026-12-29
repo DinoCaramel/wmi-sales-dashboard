@@ -886,27 +886,6 @@
               <button type="button" class="small secondary" id="spDetailNext">Next →</button>
             </div>
           </div>
-
-          <!-- 4. Tabel Top Category -->
-          <div style="margin-top: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
-            <h3 style="margin: 0; font-size: 15px">Top Category</h3>
-            <div class="actions" style="margin-top: 0">
-              <button type="button" class="small secondary" id="catSortAZ">Sortir A → Z</button>
-              <button type="button" class="small secondary" id="catSortZA">Sortir Z → A</button>
-            </div>
-          </div>
-          <div class="tablewrap" style="margin-top: 10px">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kategori</th>
-                  <th>Total Qty</th>
-                  <th>Total Revenue (Net Sales)</th>
-                </tr>
-              </thead>
-              <tbody id="spTopCategoryBody"></tbody>
-            </table>
-          </div>
         </section>
       </div>
     </main>
@@ -2127,9 +2106,11 @@
         const detailRows = [];
 
         rows.forEach((r) => {
-          if (isExcludedProduct(r.product, r.category)) return;
-
+          // 1. Detail Sales Performance mengambil FULL semua baris dari sales_performance
           detailRows.push(r);
+
+          // 2. Pie Chart Top Category & Top 100 Product tetap bersih dari produk non-pakai
+          if (isExcludedProduct(r.product, r.category)) return;
 
           const cKey = r.category || "Tanpa Kategori";
           if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
@@ -2219,20 +2200,6 @@
         spCachedDetails = [...detailRows].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
         spDetailPage = 1;
         renderSpDetailTable();
-
-        // 4. Tabel Top Category
-        const cats = Object.values(catMap).sort((a, b) => (spCatSort === "AZ" ? a.category.localeCompare(b.category) : b.category.localeCompare(a.category)));
-        $("spTopCategoryBody").innerHTML = cats
-          .map(
-            (c) => `
-          <tr>
-            <td><b>${escapeHtml(c.category)}</b></td>
-            <td class="num">${int(c.qty)}</td>
-            <td class="num">${fmt(c.revenue)}</td>
-          </tr>
-        `,
-          )
-          .join("");
       }
 
       $("importSpCsv")?.addEventListener("click", async () => {
