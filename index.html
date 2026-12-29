@@ -826,6 +826,7 @@
             <div class="actions" style="margin-top: 0">
               <button type="button" class="small secondary" id="spSortQty">Urutkan by Qty</button>
               <button type="button" class="small orange" id="spSortVal">Urutkan by Value (Rp)</button>
+              <button type="button" class="small" id="downloadSpTop100">Download Top 100 (CSV)</button>
             </div>
           </div>
           <div class="tablewrap" style="margin-top: 10px">
@@ -854,10 +855,15 @@
             </div>
           </div>
 
-          <!-- 3. Tabel Detail Sales Performance + Pagination 10 data -->
-          <div style="margin-top: 28px">
-            <h3 style="margin: 0 0 4px; font-size: 15px">Detail Sales Performance</h3>
-            <p class="sub" style="margin: 0">Seluruh baris transaksi sesuai filter, ditampilkan 10 data per halaman.</p>
+          <!-- 3. Tabel Detail Sales Performance (17 KOLOM LENGKAP) + Pagination 10 data -->
+          <div style="margin-top: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+            <div>
+              <h3 style="margin: 0 0 4px; font-size: 15px">Detail Sales Performance</h3>
+              <p class="sub" style="margin: 0">Seluruh baris transaksi lengkap sesuai filter, ditampilkan 10 data per halaman.</p>
+            </div>
+            <div class="actions" style="margin-top: 0">
+              <button type="button" class="small" id="downloadSpDetail">Download Detail (CSV)</button>
+            </div>
           </div>
           <div class="tablewrap" style="margin-top: 10px">
             <table>
@@ -2036,6 +2042,54 @@
       $("spDetailNext")?.addEventListener("click", () => {
         spDetailPage++;
         renderSpDetailTable();
+      });
+
+      // Download CSV Top 100 Product (sesuai filter & urutan aktif)
+      $("downloadSpTop100")?.addEventListener("click", () => {
+        if (!spCachedProducts.length) {
+          alert("Belum ada data Top 100 Product untuk diunduh pada filter ini.");
+          return;
+        }
+        const cols = ["Rank", "Brand", "Store", "SKU", "Nama Produk", "Kategori", "Total Qty", "Total Revenue (Net Sales)"];
+        const rows = spCachedProducts.map((p, i) => [i + 1, p.brand, p.store, p.sku, p.product, p.category, p.qty, p.revenue].map(csvCell).join(","));
+        const csv = [cols.join(","), ...rows].join("\r\n");
+        const today = new Date().toISOString().slice(0, 10);
+        download(`Top_100_Products_${today}.csv`, csv);
+      });
+
+      // Download CSV Detail Sales Performance (17 kolom lengkap, sesuai filter aktif)
+      $("downloadSpDetail")?.addEventListener("click", () => {
+        if (!spCachedDetails.length) {
+          alert("Belum ada data Detail Sales Performance untuk diunduh pada filter ini.");
+          return;
+        }
+        const cols = [
+          "Tanggal",
+          "Brand Toko",
+          "Nama Toko",
+          "No. Trx",
+          "SKU",
+          "Nama Produk",
+          "Size",
+          "Kategori",
+          "Qty",
+          "Harga Satuan",
+          "Gross Sales",
+          "Diskon (Rp)",
+          "Net Sales",
+          "Nama Sales",
+          "Metode Bayar",
+          "Nama Customer",
+          "Status / Retur",
+        ];
+        const rows = spCachedDetails.map((r) =>
+          [String(r.date || "").slice(0, 10), r.brand, r.store, r.no_trx, r.sku, r.product, r.size, r.category, r.qty, r.unit_price, r.gross_sales, r.discount, r.net_sales, r.sales_name, r.payment_method, r.customer, r.status]
+            .map(csvCell)
+            .join(","),
+        );
+        const csv = [cols.join(","), ...rows].join("\r\n");
+        const today = new Date().toISOString().slice(0, 10);
+        download(`Detail_Sales_Performance_${today}.csv`, csv);
       });
 
       $("spSortQty")?.addEventListener("click", () => {
