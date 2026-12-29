@@ -835,6 +835,8 @@
                   <th>Rank</th>
                   <th>Tanggal</th>
                   <th>No. Trx</th>
+                  <th>Brand</th>
+                  <th>Store</th>
                   <th>SKU</th>
                   <th>Nama Produk</th>
                   <th>Kategori</th>
@@ -1931,14 +1933,60 @@
 
         const rows = (db.sales_performance || []).filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!fromM || r.month >= fromM) && (!toM || r.month <= toM));
 
+        // Daftar kata kunci produk non-pakai yang dikecualikan dari Top 100
+        const excludedKeywords = [
+          "shopping bag",
+          "paper bag",
+          "paperbag",
+          "goodie bag",
+          "plastic bag",
+          "plastik",
+          "voucher",
+          "gift card",
+          "e-voucher",
+          "discount",
+          "diskon",
+          "promo",
+          "rebate",
+          "cashback",
+          "delivery",
+          "ongkir",
+          "ongkos kirim",
+          "shipping",
+          "kurir",
+          "packaging",
+          "box",
+          "kotak",
+          "kantong",
+          "biaya",
+          "fee",
+          "charge",
+          "service",
+        ];
+
+        function isExcludedProduct(productName, categoryName) {
+          const text = `${productName || ""} ${categoryName || ""}`.toLowerCase();
+          return excludedKeywords.some((kw) => text.includes(kw));
+        }
+
         const prodMap = {};
         const catMap = {};
         rows.forEach((r) => {
+          // Kecualikan shopping bag, paperbag, voucher, discount, delivery, dll dari Top 100 Product
+          if (isExcludedProduct(r.product, r.category)) return;
+
+          const cKey = r.category || "Tanpa Kategori";
+          if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
+          catMap[cKey].qty += Number(r.qty) || 0;
+          catMap[cKey].revenue += Number(r.net_sales) || 0;
+
           const pKey = (r.sku || "-") + "|||" + (r.product || "-");
           if (!prodMap[pKey]) {
             prodMap[pKey] = {
               date: r.date || "-",
               no_trx: r.no_trx || "-",
+              brand: r.brand || "-",
+              store: r.store || "-",
               sku: r.sku || "-",
               product: r.product || "-",
               category: r.category || "-",
@@ -1952,13 +2000,10 @@
           if (r.date && r.date >= prodMap[pKey].date) {
             prodMap[pKey].date = r.date;
             if (r.no_trx && r.no_trx !== "-") prodMap[pKey].no_trx = r.no_trx;
+            if (r.brand && r.brand !== "-") prodMap[pKey].brand = r.brand;
+            if (r.store && r.store !== "-") prodMap[pKey].store = r.store;
             if (r.customer && r.customer !== "-") prodMap[pKey].customer = r.customer;
           }
-
-          const cKey = r.category || "Tanpa Kategori";
-          if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
-          catMap[cKey].qty += Number(r.qty) || 0;
-          catMap[cKey].revenue += Number(r.net_sales) || 0;
         });
 
         const topProducts = Object.values(prodMap)
@@ -1972,6 +2017,8 @@
             <td>${i + 1}</td>
             <td>${escapeHtml(p.date)}</td>
             <td>${escapeHtml(p.no_trx)}</td>
+            <td>${escapeHtml(p.brand)}</td>
+            <td>${escapeHtml(p.store)}</td>
             <td>${escapeHtml(p.sku)}</td>
             <td><b>${escapeHtml(p.product)}</b></td>
             <td>${escapeHtml(p.category)}</td>
@@ -1984,7 +2031,6 @@
           .join("");
         $("spProductEmpty")?.classList.toggle("hidden", topProducts.length > 0);
 
-        const top10 = topProducts.slice(0, 10);
         const maxVal = Math.max(...top10.map((p) => (spProductSort === "qty" ? p.qty : p.revenue)), 1);
         $("spChartContainer").innerHTML = top10.length
           ? top10
