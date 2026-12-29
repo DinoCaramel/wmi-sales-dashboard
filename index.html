@@ -2196,8 +2196,17 @@
         spProdPage = 1;
         renderSpProductTable();
 
-        // 3. Detail Sales Performance (disimpan ke cache untuk pagination 10 data)
-        spCachedDetails = [...detailRows].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        // 3. Detail Sales Performance (FULL langsung dari sheet "Sales Performance")
+        const rawDetail = (db.sales_performance_detail || []).filter((r) => {
+          const rDate = String(r.date || "").slice(0, 10);
+          const matchBrand = !b || norm(r.brand).includes(norm(b)) || norm(b).includes(norm(r.brand));
+          const matchStore = !s || norm(r.store).includes(norm(s)) || norm(s).includes(norm(r.store));
+          const matchFrom = !fromD || (rDate && rDate >= fromD);
+          const matchTo = !toD || (rDate && rDate <= toD);
+          return matchBrand && matchStore && matchFrom && matchTo;
+        });
+
+        spCachedDetails = rawDetail.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
         spDetailPage = 1;
         renderSpDetailTable();
       }
