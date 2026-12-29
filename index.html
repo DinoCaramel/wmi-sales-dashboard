@@ -1972,14 +1972,16 @@
         const prodMap = {};
         const catMap = {};
         rows.forEach((r) => {
-          // Kecualikan shopping bag, paperbag, voucher, discount, delivery, dll dari Top 100 Product
+          // Kecualikan produk non-pakai (shopping bag, paperbag, voucher, discount, delivery, dll)
           if (isExcludedProduct(r.product, r.category)) return;
 
+          // Hitung Top Category
           const cKey = r.category || "Tanpa Kategori";
           if (!catMap[cKey]) catMap[cKey] = { category: cKey, qty: 0, revenue: 0 };
           catMap[cKey].qty += Number(r.qty) || 0;
           catMap[cKey].revenue += Number(r.net_sales) || 0;
 
+          // Hitung Top 100 Product
           const pKey = (r.sku || "-") + "|||" + (r.product || "-");
           if (!prodMap[pKey]) {
             prodMap[pKey] = {
