@@ -1928,10 +1928,17 @@
 
         const b = $("filterBrand").value;
         const s = $("filterStore").value;
-        const fromM = $("fromDate").value ? $("fromDate").value.slice(0, 7) : "";
-        const toM = $("toDate").value ? $("toDate").value.slice(0, 7) : "";
+        const fromD = $("fromDate").value; // format YYYY-MM-DD
+        const toD = $("toDate").value; // format YYYY-MM-DD
+        const norm = (v) =>
+          String(v || "")
+            .trim()
+            .toLowerCase();
 
-        const rows = (db.sales_performance || []).filter((r) => (!b || r.brand === b) && (!s || r.store === s) && (!fromM || r.month >= fromM) && (!toM || r.month <= toM));
+        const rows = (db.sales_performance || []).filter((r) => {
+          const rDate = String(r.date || "").slice(0, 10);
+          return (!b || norm(r.brand) === norm(b)) && (!s || norm(r.store) === norm(s)) && (!fromD || (rDate && rDate >= fromD)) && (!toD || (rDate && rDate <= toD));
+        });
 
         // Daftar kata kunci produk non-pakai yang dikecualikan dari Top 100
         const excludedKeywords = [
