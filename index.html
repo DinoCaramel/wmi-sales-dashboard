@@ -1074,6 +1074,19 @@
         message("loginMessage", "Anda telah logout.", "success");
       });
 
+      function normDateISO(val) {
+        const s = String(val || "").trim();
+        if (!s) return "";
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+          return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+        return s.slice(0, 10);
+      }
+
       function filteredRecords() {
         const b = $("filterBrand").value,
           s = $("filterStore").value,
@@ -1084,7 +1097,7 @@
             .trim()
             .toLowerCase();
         return db.records.filter((r) => {
-          const rDate = String(r.date || "").slice(0, 10);
+          const rDate = normDateISO(r.date);
           return (!b || norm(r.brand) === norm(b)) && (!s || norm(r.store) === norm(s)) && (!from || (rDate && rDate >= from)) && (!to || (rDate && rDate <= to));
         });
       }
