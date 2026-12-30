@@ -1874,13 +1874,25 @@
 
         if (!list.length) {
           alert("Belum ada data lost sales pada filter ini. Yang diunduh adalah file template contoh.");
-          const sample = "date,time,brand,store,product,category,size,unit_price,qty,total_lost_sales\r\n2026-12-18,11:00,Brodo,Brodo Bekasi,Baju biru,Top,M,150000,2,300000";
+          const sample = "sep=;\r\ndate;time;brand;store;product;category;size;unit_price;qty;total_lost_sales\r\n2026-12-18;11:00;Brodo;Brodo Bekasi;Baju biru;Top;M;150000;2;300000";
           download("Template_Lost_Sales.csv", sample);
           return;
         }
 
         const lsHeaders = ["date", "time", "brand", "store", "product", "category", "size", "unit_price", "qty", "total_lost_sales", "updated_by"];
-        const csvContent = [lsHeaders.join(","), ...list.map((r) => lsHeaders.map((h) => csvCell(r[h])).join(","))].join("\r\n");
+        const csvContent =
+          "sep=;\r\n" +
+          [
+            lsHeaders.join(";"),
+            ...list.map((r) =>
+              lsHeaders
+                .map((h) => {
+                  const val = h === "unit_price" || h === "total_lost_sales" ? Math.round(Number(r[h]) || 0) : r[h];
+                  return csvCellExcel(val);
+                })
+                .join(";"),
+            ),
+          ].join("\r\n");
 
         const today = new Date().toISOString().slice(0, 10);
         download(`Data_Lost_Sales_${today}.csv`, csvContent);
@@ -2195,12 +2207,8 @@
 
         const prodMap = {};
         const catMap = {};
-        const detailRows = [];
 
         rows.forEach((r) => {
-          // 1. Detail Sales Performance mengambil FULL semua baris dari sales_performance
-          detailRows.push(r);
-
           // 2. Pie Chart Top Category & Top 100 Product tetap bersih dari produk non-pakai
           if (isExcludedProduct(r.product, r.category)) return;
 
@@ -2209,7 +2217,8 @@
           catMap[cKey].qty += Number(r.qty) || 0;
           catMap[cKey].revenue += Number(r.net_sales) || 0;
 
-          const pKey = (r.sku || "-") + "|||" + (r.product || "-");
+          // Hitung Top 100 Product — dipisah per Brand + Store + SKU + Nama Produk
+          const pKey = `${r.brand || "-"}|||${r.store || "-"}|||${r.sku || "-"}|||${r.product || "-"}`;
           if (!prodMap[pKey]) {
             prodMap[pKey] = {
               brand: r.brand || "-",
